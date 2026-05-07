@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Gerador de QR Code — Eventos Médicos</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg: #0a0f1e;
+      --surface: #111827;
+      --surface2: #1a2235;
+      --border: rgba(99,179,237,0.15);
+      --accent: #63b3ed;
+      --accent2: #90cdf4;
+      --success: #68d391;
+      --error: #fc8181;
+      --text: #e2e8f0;
+      --muted: #718096;
+      --white: #ffffff;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      overflow-x: hidden;
+    }
+
+    /* Background grid */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(99,179,237,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(99,179,237,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+    }
+
+    /* Glow blob */
+    body::after {
+      content: '';
+      position: fixed;
+      top: -20%;
+      right: -10%;
+      width: 600px;
+      height: 600px;
+      background: radial-gradient(circle, rgba(99,179,237,0.07) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 480px;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Header */
+    .header {
+      margin-bottom: 40px;
+      animation: fadeDown 0.6s ease both;
+    }
+
+    .header-tag {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.2em;
+      color: var(--accent);
+      text-transform: uppercase;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .header-tag::before {
+      content: '';
+      display: inline-block;
+      width: 24px;
+      height: 1px;
+      background: var(--accent);
+    }
+
+    h1 {
+      font-family: 'DM Serif Display', serif;
+      font-size: 32px;
+      line-height: 1.15;
+      color: var(--white);
+      font-weight: 400;
+    }
+
+    h1 em {
+      font-style: italic;
+      color: var(--accent2);
+    }
+
+    /* Card */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px;
+      animation: fadeUp 0.6s ease 0.1s both;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      opacity: 0.4;
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .input-wrapper {
+      position: relative;
+      margin-bottom: 20px;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      font-family: 'DM Mono', monospace;
+      font-size: 14px;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      letter-spacing: 0.02em;
+    }
+
+    input[type="text"]::placeholder {
+      color: var(--muted);
+      opacity: 0.6;
+    }
+
+    input[type="text"]:focus {
+      border-color: rgba(99,179,237,0.5);
+      box-shadow: 0 0 0 3px rgba(99,179,237,0.08);
+    }
+
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 8px;
+      font-family: 'DM Mono', monospace;
+    }
+
+    .hint span {
+      color: var(--accent);
+    }
+
+    /* Button */
+    button {
+      width: 100%;
+      background: var(--accent);
+      color: var(--bg);
+      border: none;
+      border-radius: 10px;
+      padding: 15px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 8px;
+      letter-spacing: 0.02em;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--accent2);
+      transform: translateY(-1px);
+      box-shadow: 0 8px 24px rgba(99,179,237,0.25);
+    }
+
+    button:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* Status */
+    .status {
+      margin-top: 16px;
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-family: 'DM Mono', monospace;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      animation: fadeUp 0.3s ease both;
+    }
+
+    .status.loading {
+      display: flex;
+      background: rgba(99,179,237,0.08);
+      border: 1px solid rgba(99,179,237,0.2);
+      color: var(--accent);
+    }
+
+    .status.success {
+      display: flex;
+      background: rgba(104,211,145,0.08);
+      border: 1px solid rgba(104,211,145,0.2);
+      color: var(--success);
+    }
+
+    .status.error {
+      display: flex;
+      background: rgba(252,129,129,0.08);
+      border: 1px solid rgba(252,129,129,0.2);
+      color: var(--error);
+    }
+
+    /* Spinner */
+    .spinner {
+      width: 14px;
+      height: 14px;
+      border: 2px solid currentColor;
+      border-top-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+
+    /* QR Result */
+    .result {
+      margin-top: 28px;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      animation: fadeUp 0.4s ease both;
+    }
+
+    .result.visible {
+      display: flex;
+    }
+
+    .result-divider {
+      width: 100%;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .qr-frame {
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 0 40px rgba(99,179,237,0.15);
+      position: relative;
+    }
+
+    .qr-frame img {
+      display: block;
+      border-radius: 4px;
+    }
+
+    .qr-badge {
+      position: absolute;
+      bottom: -10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--success);
+      color: var(--bg);
+      font-size: 10px;
+      font-weight: 600;
+      font-family: 'DM Mono', monospace;
+      padding: 3px 10px;
+      border-radius: 20px;
+      white-space: nowrap;
+      letter-spacing: 0.05em;
+    }
+
+    .result-url {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: var(--muted);
+      word-break: break-all;
+      text-align: center;
+      line-height: 1.6;
+      width: 100%;
+    }
+
+    .result-url span {
+      color: var(--accent);
+    }
+
+    .result-actions {
+      display: flex;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .btn-secondary {
+      flex: 1;
+      background: var(--surface2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 0;
+      width: auto;
+    }
+
+    .btn-secondary:hover {
+      border-color: rgba(99,179,237,0.4);
+      color: var(--accent);
+      transform: translateY(-1px);
+      box-shadow: none;
+      background: var(--surface2);
+    }
+
+    /* Footer */
+    .footer {
+      margin-top: 24px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      animation: fadeUp 0.6s ease 0.2s both;
+      font-family: 'DM Mono', monospace;
+    }
+
+    /* Animations */
+    @keyframes fadeDown {
+      from { opacity: 0; transform: translateY(-16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="header-tag">Contabilizei Médicos</div>
+      <h1>Gerador de<br/><em>QR Code</em></h1>
+    </div>
+
+    <div class="card">
+      <label for="evento">Nome do evento</label>
+      <div class="input-wrapper">
+        <input
+          type="text"
+          id="evento"
+          placeholder="jantar_campinas_070526"
+          autocomplete="off"
+          spellcheck="false"
+        />
+      </div>
+      <div class="hint">
+        Formato sugerido: <span>cidade_local_data</span>
+      </div>
+
+      <button id="btn-gerar" onclick="gerarQR()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
+          <rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="3" height="3"/>
+        </svg>
+        Gerar QR Code
+      </button>
+
+      <div class="status loading" id="status-loading">
+        <div class="spinner"></div>
+        Gerando e enviando para o Google Chat...
+      </div>
+      <div class="status success" id="status-success">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        QR code gerado e enviado com sucesso!
+      </div>
+      <div class="status error" id="status-error">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        <span id="error-msg">Erro ao enviar. Tente novamente.</span>
+      </div>
+
+      <div class="result" id="result">
+        <div class="result-divider"></div>
+        <div class="qr-frame">
+          <img id="qr-img" src="" width="200" height="200" alt="QR Code"/>
+          <div class="qr-badge">✓ Enviado ao Chat</div>
+        </div>
+        <div class="result-url" id="result-url"></div>
+        <div class="result-actions">
+          <button class="btn-secondary" onclick="downloadQR()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Baixar QR
+          </button>
+          <button class="btn-secondary" onclick="novoQR()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.5"/></svg>
+            Novo evento
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">contabilizei.com.br · uso interno</div>
+  </div>
+
+  <script>
+    const LP_BASE = 'https://e.contabilizei.com.br/contabilizei-medicos-alunos';
+    const CHAT_WEBHOOK = 'https://chat.googleapis.com/v1/spaces/AAQAaT4YLJM/messages?key=AIzaSyDdI0hCZtE6vySjMm-WEfRq3CPzqKqqsHI&token=09Z7gfRI_F0NHhdUvvx7W3QjcvM_RonQBVXhhc8P3Wk';
+
+    let qrImageUrl = '';
+    let currentEvento = '';
+
+    async function gerarQR() {
+      const input = document.getElementById('evento');
+      const evento = input.value.trim();
+
+      if (!evento) {
+        input.focus();
+        input.style.borderColor = 'rgba(252,129,129,0.6)';
+        setTimeout(() => input.style.borderColor = '', 1500);
+        return;
+      }
+
+      currentEvento = evento;
+      const lpUrl = `${LP_BASE}?utm_content=${encodeURIComponent(evento)}`;
+      qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(lpUrl)}`;
+
+      // UI: loading
+      setStatus('loading');
+      document.getElementById('btn-gerar').disabled = true;
+      document.getElementById('result').classList.remove('visible');
+
+      try {
+        // Envia para o Google Chat
+        const chatPayload = {
+          text: `🩺 *QR Code gerado — ${evento}*\n\n🔗 URL: ${lpUrl}\n\n🖼️ QR Code: ${qrImageUrl}`
+        };
+
+        const res = await fetch(CHAT_WEBHOOK, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(chatPayload)
+        });
+
+        if (!res.ok) throw new Error(`Chat respondeu ${res.status}`);
+
+        // Exibe QR na página
+        document.getElementById('qr-img').src = qrImageUrl;
+        document.getElementById('result-url').innerHTML =
+          `<span>${evento}</span><br/>${lpUrl}`;
+
+        setStatus('success');
+        document.getElementById('result').classList.add('visible');
+
+      } catch (err) {
+        document.getElementById('error-msg').textContent = `Erro: ${err.message}`;
+        setStatus('error');
+      } finally {
+        document.getElementById('btn-gerar').disabled = false;
+      }
+    }
+
+    function setStatus(type) {
+      ['loading','success','error'].forEach(s => {
+        document.getElementById(`status-${s}`).style.display = 'none';
+      });
+      if (type) document.getElementById(`status-${type}`).style.display = 'flex';
+    }
+
+    async function downloadQR() {
+      const a = document.createElement('a');
+      a.href = qrImageUrl;
+      a.download = `qr_${currentEvento}.png`;
+      a.target = '_blank';
+      a.click();
+    }
+
+    function novoQR() {
+      document.getElementById('evento').value = '';
+      document.getElementById('result').classList.remove('visible');
+      setStatus(null);
+      document.getElementById('evento').focus();
+    }
+
+    // Enter para gerar
+    document.getElementById('evento').addEventListener('keydown', e => {
+      if (e.key === 'Enter') gerarQR();
+    });
+  </script>
+</body>
+</html>
